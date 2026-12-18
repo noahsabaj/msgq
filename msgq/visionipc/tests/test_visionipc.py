@@ -109,6 +109,20 @@ class TestVisionIpc(unittest.TestCase):
         self.assertEqual(client.timestamp_eof, 456)
         self.assertFalse(client.valid)
 
+  def test_frame_validity_is_per_message(self):
+    server, client, length = self.setup_vipc("frame_validity", 20, num_buffers=2)
+    for frame_id, flag in enumerate((True, False, True, None)):
+      data = bytes([frame_id]) * length
+      if flag is None:
+        server.send(20, data, frame_id)
+      else:
+        server.send(20, data, frame_id, valid=flag)
+      buf = client.recv()
+      assert buf is not None
+      self.assertEqual(client.frame_id, frame_id)
+      self.assertEqual(client.valid, flag is True)
+      self.assertEqual(bytes(buf.data), data)
+
   def test_send_wrong_size(self):
     server, _, _ = self.setup_vipc("camerad", 0)
     with self.assertRaises(AssertionError):

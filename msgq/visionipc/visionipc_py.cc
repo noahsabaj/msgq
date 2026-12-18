@@ -51,7 +51,7 @@ NB_MODULE(_visionipc, m) {
     .def("create_buffers_with_sizes", &VisionIpcServer::create_buffers_with_sizes,
          nb::arg("tp"), nb::arg("num_buffers"), nb::arg("width"), nb::arg("height"), nb::arg("size"), nb::arg("stride"), nb::arg("uv_offset"))
     .def("send", [](VisionIpcServer &server, VisionStreamType tp, InputBuffer data,
-                    uint32_t frame_id, uint64_t timestamp_sof, uint64_t timestamp_eof) {
+                    uint32_t frame_id, uint64_t timestamp_sof, uint64_t timestamp_eof, bool valid) {
       VisionBuf *buf = server.get_buffer(tp);
       if (buf->len != data.size()) {
         PyErr_SetString(PyExc_AssertionError, "buffer size does not match frame size");
@@ -66,10 +66,11 @@ NB_MODULE(_visionipc, m) {
         for (size_t i = 0; i < data.size(); ++i) target[i] = source[static_cast<int64_t>(i) * data.stride(0)];
       }
       buf->set_frame_id(frame_id);
-      VisionIpcBufExtra extra = {frame_id, timestamp_sof, timestamp_eof, false};
+      VisionIpcBufExtra extra = {frame_id, timestamp_sof, timestamp_eof, valid};
       server.send(buf, &extra, false);
     }, nb::arg("tp"), nb::arg("data").noconvert(), nb::arg("frame_id") = 0, nb::arg("timestamp_sof") = 0, nb::arg("timestamp_eof") = 0,
-       nb::sig("def send(self, tp: int, data: bytes | bytearray | memoryview, frame_id: int = 0, timestamp_sof: int = 0, timestamp_eof: int = 0) -> None"))
+       nb::kw_only(), nb::arg("valid") = false,
+       nb::sig("def send(self, tp: int, data: bytes | bytearray | memoryview, frame_id: int = 0, timestamp_sof: int = 0, timestamp_eof: int = 0, *, valid: bool = False) -> None"))
     .def("start_listener", &VisionIpcServer::start_listener);
 
   nb::class_<PythonVisionIpcClient>(m, "VisionIpcClient")
